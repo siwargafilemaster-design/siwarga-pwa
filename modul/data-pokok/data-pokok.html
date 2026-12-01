@@ -149,8 +149,13 @@
         di SiWARGA maupun di Drive. Hasilnya hanya mengisi form; setiap anggota tetap Bapak/Ibu periksa dan simpan satu per satu.</div>
       <label class="pk-setuju"><input type="checkbox" id="skSetuju">
         <span>Pemilik KK <b>sudah setuju</b> KK-nya dibaca oleh layanan AI Google. Bila keberatan, isi manual saja.</span></label>
-      <label class="pk-scan-foto" for="skFoto">📷 Ambil / pilih foto KK</label>
+      <div class="pk-dua">
+        <label class="pk-scan-foto" for="skFoto">📷 Foto langsung</label>
+        <label class="pk-scan-foto" for="skGaleri">🖼️ Pilih dari galeri</label>
+      </div>
+      <!-- capture = langsung buka kamera; tanpa capture = pilih file/galeri yang sudah ada -->
       <input id="skFoto" type="file" accept="image/*" capture="environment" class="pk-sembunyi" onchange="pilihFotoKK(this)">
+      <input id="skGaleri" type="file" accept="image/*" class="pk-sembunyi" onchange="pilihFotoKK(this)">
       <p style="font-size:.7rem;color:var(--muted);line-height:1.5;margin:8px 2px 0;">Tips: seluruh lembar masuk bingkai, lurus,
         terang, tanpa pantulan lampu. Satu foto KK memakai satu jatah harian.</p>
       <div id="skHasil" style="margin-top:12px;"></div>

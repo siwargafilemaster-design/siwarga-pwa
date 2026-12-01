@@ -449,6 +449,7 @@ function bukaScanKK(){
   document.getElementById('skJudul').textContent = 'Scan KK · Rumah ' + s.no;
   document.getElementById('skSetuju').checked = false;
   document.getElementById('skFoto').value = '';
+  document.getElementById('skGaleri').value = '';
   document.getElementById('skHasil').innerHTML = '';
   document.getElementById('skGalat').textContent = '';
   document.getElementById('skBawah').classList.add('pk-sembunyi');
