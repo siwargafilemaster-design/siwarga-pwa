@@ -9,7 +9,7 @@
    Mengubah kode modul biasa TIDAK perlu menaikkan versi.
    ================================================================= */
 
-const VERSI = 'siwarga-v5';
+const VERSI = 'siwarga-v6';
 const BATAS_TUNGGU = 4000;   // ms; lewat dari ini & ada salinan → pakai salinan
 
 const SIMPAN_AWAL = [
@@ -26,7 +26,8 @@ const SIMPAN_AWAL = [
   '/aset/splash-teal.png',
   '/aset/splash-oranye.png',
   '/aset/splash-logo.png',
-  '/aset/splash-tulisan.png'
+  '/aset/splash-tulisan.png',
+  '/aset/logo-mitra.png'
 ];
 
 /* ---------- PASANG: simpan berkas inti ---------- */
