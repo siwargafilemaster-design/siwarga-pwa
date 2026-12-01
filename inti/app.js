@@ -62,7 +62,7 @@ const NAV_PERAN = {
 };
 
 const LABEL_PERAN = {
-  GUEST:'Mode Tamu', RT:'Admin RT', SEKRETARIS:'Sekretaris',
+  GUEST:' ', RT:'Admin RT', SEKRETARIS:'Sekretaris',
   BENDAHARA:'Bendahara RT', PKK:'Admin PKK', HUMAS:'Admin Humas',
   ADMIN_ARISAN_RT:'Admin Arisan RT', ADMIN_ARISAN_PKK:'Admin Arisan PKK',
   TELLER:'Admin Bank PKK', DEVELOPER:'Super Admin'
