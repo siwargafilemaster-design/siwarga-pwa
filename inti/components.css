@@ -338,3 +338,53 @@
 .tunggu-kotak button{margin-top:16px;background:none;border:none;color:var(--muted);
   font-family:inherit;font-size:.76rem;font-weight:600;text-decoration:underline;}
 @media(prefers-reduced-motion:reduce){.tunggu-putar{animation-duration:2.4s;}}
+
+/* =================================================================
+   MODE TABLET & MODE WEB
+   Di HP (lebar ≤ 599px) tidak ada yang berubah.
+   • Tablet  (600–1023px): aplikasi selebar layar, menu bawah tetap ada,
+                           lembar isian muncul sebagai kotak di tengah.
+   • Web     (≥ 1024px)  : menu samping selalu tampil di kiri,
+                           menu bawah & tombol ☰ disembunyikan.
+   Modul tidak perlu diubah: semua diatur dari sini.
+   ================================================================= */
+@media(min-width:600px){
+  .app{max-width:none;}
+  .bnav{max-width:none;}
+
+  /* Menu samping: menempel di tepi kiri layar (bukan di tepi kolom HP) */
+  .drawer{left:0;margin-left:0;}
+
+  /* Tombol melayang di pojok kanan bawah layar */
+  .sos{right:20px;}
+  .app .fab-catat{right:20px;}
+
+  /* Lembar & login: kotak di tengah layar, bukan menempel di bawah */
+  .lembar,.sheet{align-items:center;padding:24px;}
+  .lembar-isi,.sheet-box{max-width:560px;border-radius:22px;}
+  .lembar-isi{max-height:calc(100vh - 48px);}
+  .lembar-bawah{padding-bottom:18px;}
+}
+
+@media(min-width:1024px){
+  :root{--navh:0px;--lebar-menu:264px;}
+
+  /* Menu samping permanen */
+  .drawer,.drawer.on{transform:none;width:var(--lebar-menu);border-right:1px solid var(--line);z-index:56;}
+  .scrim,.scrim.on{display:none;}
+
+  /* Isi aplikasi di sebelah kanan menu */
+  .app{margin-left:var(--lebar-menu);min-height:100vh;}
+  #konten{max-width:1200px;margin:0 auto;}
+  .hero-top .hero-date{margin-left:auto;}
+
+  /* Menu bawah & tombol ☰ tidak diperlukan lagi */
+  .bnav{display:none;}
+  [onclick="bukaDrawer()"]{display:none !important;}
+
+  /* Posisi elemen melayang mengikuti area isi */
+  .sos{bottom:24px;right:28px;}
+  .app .fab-catat{bottom:24px;right:28px;}
+  .toast{left:calc(50% + var(--lebar-menu) / 2);bottom:32px;}
+  .app .pt-panel{left:calc(var(--lebar-menu) + 16px);right:16px;bottom:16px;max-width:420px;}
+}

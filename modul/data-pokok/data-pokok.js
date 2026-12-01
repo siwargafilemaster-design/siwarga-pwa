@@ -11,6 +11,7 @@ const Pk = {
   rantai: null,           // { rumah, total, ke, adaKK, namaKK, bawa:{...} }
   formTerakhir: null,     // form UBAH yang menunggu keputusan
   pilihan: '',            // kunci KK baru, atau 'SEMUA'
+  scan: null,             // hasil Scan KK { noKK, namaKK, anggota:[...] }
   sibuk: false
 };
 
@@ -29,8 +30,15 @@ const PK_ALAMAT_BAWAAN = { rt: '05', rw: '13', kel: 'Lalung', kec: 'Karanganyar'
 async function init_data_pokok(){
   // HTML diambil baru tiap kunjungan → buang keadaan lama
   Pk.data = []; Pk.tingkat = 0; Pk.bolehUbah = false; Pk.filter = 'aktif'; Pk.cari = '';
-  Pk.aktif = null; Pk.rantai = null; Pk.formTerakhir = null; Pk.pilihan = ''; Pk.sibuk = false;
+  Pk.aktif = null; Pk.rantai = null; Pk.formTerakhir = null; Pk.pilihan = ''; Pk.sibuk = false; Pk.scan = null;
   isiSemuaPilihan();
+  // Kolom bertanda "periksa" kembali normal begitu diubah pengurus
+  ['input', 'change'].forEach(function(ev){
+    document.getElementById('lembarAnggota').addEventListener(ev, function(e){
+      const f = e.target.closest('.field');
+      if (f) f.classList.remove('pk-ragu');
+    });
+  });
   await muatPokok();
 }
 
@@ -148,6 +156,7 @@ async function mulaiInputKeluarga(){
   document.getElementById('psInfo').classList.add('pk-sembunyi');
   document.getElementById('psGalat').textContent = '';
   document.getElementById('psJumlah').value = 1;
+  document.getElementById('btnScanKK').classList.add('pk-sembunyi');
   bukaLembar('lembarSiapInput');
 
   try {
@@ -185,6 +194,7 @@ async function cekRumahInput(){
     }
     const sisa = Math.max(1, (s.jmlRumah || 1) - s.jmlAktif);
     document.getElementById('psJumlah').value = sisa;
+    document.getElementById('btnScanKK').classList.remove('pk-sembunyi');
   } catch (e) {
     info.textContent = e.message;
   }
@@ -228,6 +238,7 @@ function siapkanFormRantai(){
   document.getElementById('pfProgres').textContent = 'Anggota ' + R.ke + ' dari ' + R.total;
   document.getElementById('pfAreaMutasi').classList.add('pk-sembunyi');
   document.getElementById('btnSimpanAnggota').textContent = R.ke < R.total ? 'Simpan & Lanjut' : 'Simpan & Selesai';
+  document.getElementById('btnLewati').classList.toggle('pk-sembunyi', !R.scan);
 
   // Hubungan: anggota pertama tanpa KK = Kepala Keluarga (dikunci)
   const hub = document.getElementById('pfHub');
@@ -252,6 +263,7 @@ function siapkanFormRantai(){
   pkPilih('pfTinggal', R.bawa.statusTinggal);
   pkPilih('pfDomisili', R.bawa.domisili);
   pkIsi('pfTglMasuk', R.bawa.tglMasuk);
+  if (R.scan) isiDariScan(R.scan[R.ke - 1], pertamaKK);
 }
 
 /** Saat mengisi Kepala Keluarga, kolom "Nama KK" mengikuti nama. */
@@ -341,7 +353,7 @@ async function simpanTambah(f){
     } else {
       tutupLembar('lembarAnggota');
       toast('Seluruh anggota rumah ' + R.rumah + ' tersimpan');
-      Pk.rantai = null;
+      Pk.rantai = null; Pk.scan = null;
       await muatPokok();
     }
   } catch (e) {
@@ -422,6 +434,183 @@ function kirimKeputusan(){
   simpanUbah(f);
 }
 
+/* =================================================================
+   SCAN KK — foto KK → isi form. Konfirmasi tetap per orang.
+   ================================================================= */
+const PK_UKURAN_KK = [[2000, 0.85], [1600, 0.80], [1280, 0.70]];   // tulisan KK kecil → resolusi lebih besar
+const PK_BATAS_GAMBAR = 1200000;                                    // di bawah batas server 1.500.000
+const PK_KOLOM_RAGU = { nama: 'pfNama', nik: 'pfNik', jk: 'pfJk', tempat_lahir: 'pfTempat', tgl_lahir: 'pfTglLahir',
+                        agama: 'pfAgama', status_kawin: 'pfKawin', hubungan: 'pfHub', no_kk: 'pfKK' };
+
+function bukaScanKK(){
+  const s = Pk.rantai && Pk.rantai.siap;
+  if (!s) return;
+  Pk.scan = null;
+  document.getElementById('skJudul').textContent = 'Scan KK · Rumah ' + s.no;
+  document.getElementById('skSetuju').checked = false;
+  document.getElementById('skFoto').value = '';
+  document.getElementById('skHasil').innerHTML = '';
+  document.getElementById('skGalat').textContent = '';
+  document.getElementById('skBawah').classList.add('pk-sembunyi');
+  bukaLembar('lembarScanKK');
+}
+
+async function pilihFotoKK(input){
+  const berkas = input.files && input.files[0];
+  input.value = '';
+  const galat = document.getElementById('skGalat');
+  galat.textContent = '';
+  if (!berkas || Pk.sibuk) return;
+  if (!document.getElementById('skSetuju').checked) return (galat.textContent = 'Centang dulu persetujuan pemilik KK.');
+
+  Pk.sibuk = true;
+  tunggu('Membaca KK…', 'Biasanya 10–20 detik');
+  try {
+    const jpeg = await pkPerkecilFoto(berkas);
+    Pk.scan = await panggilAPI('scanKK', jpeg, true);
+    selesaiTunggu();
+    gambarHasilScan();
+  } catch (e) {
+    selesaiTunggu();
+    galat.textContent = e.message;
+  } finally {
+    Pk.sibuk = false;
+  }
+}
+
+function gambarHasilScan(){
+  const S = Pk.scan, siap = Pk.rantai.siap;
+  let h = '<div class="pk-info">' + pkBaris('No KK', S.noKK || '(tidak terbaca)') +
+    (S.noKKRagu ? '<div class="pk-baris"><span></span><b style="color:#a16207;">periksa No KK di form</b></div>' : '') +
+    pkBaris('Kepala Keluarga', S.namaKK || '-') + '</div>';
+  if (siap.kkAktif && S.noKK && siap.kkAktif.kk && S.noKK !== String(siap.kkAktif.kk)) {
+    h += '<div class="pk-galat" style="margin:-4px 0 12px;">No KK di foto berbeda dengan No KK rumah ini (' + pkAman(siap.kkAktif.kk) +
+      '). Pastikan ini KK keluarga yang benar.</div>';
+  }
+  h += '<div class="pk-judul">PILIH YANG AKAN DIINPUT</div>';
+  h += S.anggota.map(function(a, i){
+    const kkBentrok = a.hub === 'Kepala Keluarga' && siap.kkAktif && !a.sudahAda;
+    const centang = !a.sudahAda && !kkBentrok;
+    let ket = [a.hub || 'hubungan ?', a.jk, a.tglLahir ? pkTgl(a.tglLahir) : ''].filter(Boolean).join(' · ');
+    let catatan = '';
+    if (a.sudahAda) catatan = '<small class="ada">Sudah terdaftar aktif: ' + pkAman(a.sudahAda) + '</small>';
+    else if (kkBentrok) catatan = '<small class="ada">Rumah ini sudah punya KK aktif (' + pkAman(siap.kkAktif.nama) + ')</small>';
+    else if (a.ragu.length) catatan = '<small class="awas">' + a.ragu.length + ' kolom perlu diperiksa</small>';
+    return '<label class="pk-hasil"><input type="checkbox" class="skPilih" value="' + i + '"' + (centang ? ' checked' : '') + '>' +
+      '<span><b>' + pkAman(a.nama || '(nama tidak terbaca)') + '</b><small>' + pkAman(ket) + '</small>' + catatan + '</span></label>';
+  }).join('');
+  document.getElementById('skHasil').innerHTML = h;
+  document.getElementById('skBawah').classList.remove('pk-sembunyi');
+}
+
+function mulaiDariScan(){
+  const galat = document.getElementById('skGalat');
+  galat.textContent = '';
+  const S = Pk.scan, s = Pk.rantai.siap;
+  const pilih = Array.prototype.map.call(document.querySelectorAll('.skPilih:checked'), function(c){ return S.anggota[Number(c.value)]; });
+  if (!pilih.length) return (galat.textContent = 'Pilih minimal satu anggota.');
+  if (!s.kkAktif && pilih[0].hub !== 'Kepala Keluarga') {
+    return (galat.textContent = 'Rumah ini belum punya Kepala Keluarga. Centang Kepala Keluarga dari KK ini (harus diinput pertama).');
+  }
+  Pk.rantai = {
+    siap: s, rumah: s.no, total: pilih.length, ke: 1, scan: pilih,
+    adaKK: !!s.kkAktif, awalKK: !!s.kkAktif,
+    namaKK: s.kkAktif ? s.kkAktif.nama : (S.namaKK || ''),
+    bawa: {
+      kk: s.kkAktif ? s.kkAktif.kk : (S.noKK || ''),
+      alamat: s.kkAktif ? (s.kkAktif.alamat || '') : '',
+      statusTinggal: s.kkAktif ? (s.kkAktif.statusTinggal || 'Milik Sendiri') : 'Milik Sendiri',
+      domisili: 'Warga Tetap', tglMasuk: pkHariIni()
+    }
+  };
+  if (S.noKK && !s.kkAktif) Pk.rantai.bawa.kk = S.noKK;
+  Pk.mode = 'TAMBAH';
+  tutupLembar('lembarScanKK');
+  tutupLembar('lembarSiapInput');
+  siapkanFormRantai();
+  bukaLembar('lembarAnggota');
+}
+
+/** Mengisi form dari satu anggota hasil scan + menandai kolom yang perlu diperiksa. */
+function isiDariScan(a, pertamaKK){
+  if (!a) return;
+  pkIsi('pfNama', a.nama); pkIsi('pfNik', a.nik);
+  if (Pk.scan && Pk.scan.noKK) pkIsi('pfKK', Pk.scan.noKK);
+  pkPilih('pfJk', a.jk); pkPilih('pfAgama', a.agama); pkPilih('pfKawin', a.kawin);
+  pkIsi('pfTempat', a.tempatLahir); pkIsi('pfTglLahir', a.tglLahir);
+  if (!pertamaKK && a.hub && a.hub !== 'Kepala Keluarga') pkPilih('pfHub', a.hub);
+  if (a.hub === 'Kepala Keluarga') pkIsi('pfNamaKK', a.nama);
+  pkIsi('pfHp', '');
+
+  const ragu = a.ragu.slice();
+  if (Pk.scan && Pk.scan.noKKRagu) ragu.push('no_kk');
+  if (!a.nama) ragu.push('nama');
+  ragu.forEach(function(k){
+    const el = document.getElementById(PK_KOLOM_RAGU[k]);
+    const f = el && el.closest('.field');
+    if (f) f.classList.add('pk-ragu');
+  });
+
+  const sc = document.getElementById('pfScan');
+  let teks = '📷 Terisi dari foto KK. <b>Periksa semua kolom</b> sebelum menyimpan' +
+    (ragu.length ? ', terutama yang bertanda kuning.' : '.') + ' No. HP, status tinggal & tanggal mulai tinggal tidak ada di KK — isi manual.';
+  if (a.catatan.length) teks += '<br>• ' + a.catatan.map(pkAman).join('<br>• ');
+  if (a.sudahAda) teks += '<br>• NIK ini sudah terdaftar aktif: ' + pkAman(a.sudahAda) + '.';
+  sc.innerHTML = teks;
+  sc.classList.remove('pk-sembunyi');
+}
+
+function lewatiAnggota(){
+  const R = Pk.rantai;
+  if (!R || !R.scan || Pk.sibuk) return;
+  if (!R.adaKK && R.ke === 1) return (document.getElementById('pfGalat').textContent = 'Kepala Keluarga tidak bisa dilewati karena rumah ini belum punya KK.');
+  if (R.ke < R.total) {
+    R.ke++;
+    siapkanFormRantai();
+    document.querySelector('#lembarAnggota .lembar-badan').scrollTop = 0;
+  } else {
+    tutupLembar('lembarAnggota');
+    Pk.rantai = null; Pk.scan = null;
+    muatPokok();
+  }
+}
+
+/* Perkecil foto di HP sebelum dikirim (pola sama dengan unggah bukti transfer) */
+function pkBacaGambar(berkas){
+  if (window.createImageBitmap) {
+    return createImageBitmap(berkas, { imageOrientation: 'from-image' }).catch(function(){ return pkBacaGambarLama(berkas); });
+  }
+  return pkBacaGambarLama(berkas);
+}
+function pkBacaGambarLama(berkas){
+  return new Promise(function(ok, gagal){
+    const url = URL.createObjectURL(berkas), im = new Image();
+    im.onload  = function(){ URL.revokeObjectURL(url); ok(im); };
+    im.onerror = function(){ URL.revokeObjectURL(url); gagal(new Error('Foto tidak bisa dibuka. Coba foto lain.')); };
+    im.src = url;
+  });
+}
+async function pkPerkecilFoto(berkas){
+  const sumber = await pkBacaGambar(berkas);
+  const w0 = sumber.width || sumber.naturalWidth, h0 = sumber.height || sumber.naturalHeight;
+  if (!w0 || !h0) throw new Error('Foto tidak bisa dibaca. Coba foto lain.');
+  try {
+    for (let i = 0; i < PK_UKURAN_KK.length; i++){
+      const skala = Math.min(1, PK_UKURAN_KK[i][0] / Math.max(w0, h0));
+      const k = document.createElement('canvas');
+      k.width = Math.max(1, Math.round(w0 * skala)); k.height = Math.max(1, Math.round(h0 * skala));
+      const g = k.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, k.width, k.height);
+      g.drawImage(sumber, 0, 0, k.width, k.height);
+      const hasil = k.toDataURL('image/jpeg', PK_UKURAN_KK[i][1]);
+      if (hasil.length <= PK_BATAS_GAMBAR) return hasil;
+    }
+  } finally {
+    if (sumber.close) sumber.close();
+  }
+  throw new Error('Foto terlalu besar. Coba foto ulang dari jarak sedikit lebih jauh.');
+}
+
 function batalFormAnggota(){
   if (Pk.mode === 'TAMBAH' && Pk.rantai && Pk.rantai.ke > 1){
     if (!confirm('Anggota yang sudah tersimpan tetap ada. Hentikan pengisian?')) return;
@@ -462,6 +651,9 @@ function pkKosongkanForm(){
     document.getElementById(id).selectedIndex = 0;
   });
   document.getElementById('pfGalat').textContent = '';
+  document.querySelectorAll('#lembarAnggota .pk-ragu').forEach(function(el){ el.classList.remove('pk-ragu'); });
+  const sc = document.getElementById('pfScan');
+  sc.classList.add('pk-sembunyi'); sc.innerHTML = '';
 }
 
 function pkAman(t){

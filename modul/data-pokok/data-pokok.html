@@ -46,6 +46,20 @@
 .pk-pil small{display:block;font-size:.68rem;color:var(--muted);}
 .pk-pil.on{border-color:var(--hero-1);background:var(--bg);}
 .pk-sembunyi{display:none !important;}
+
+/* --- Scan KK --- */
+.pk-ragu input,.pk-ragu select{border-color:#d4a017 !important;background:#fff8e1 !important;}
+.pk-ragu label::after{content:' · periksa';color:#a16207;font-weight:700;}
+.pk-scan-foto{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;
+  padding:16px;border:2px dashed var(--line);border-radius:var(--r-md);background:var(--bg);color:var(--ink);
+  font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;}
+.pk-setuju{display:flex;gap:10px;align-items:flex-start;font-size:.76rem;line-height:1.5;margin:4px 0 12px;}
+.pk-setuju input{width:20px;height:20px;flex:none;margin-top:1px;}
+.pk-hasil{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:8px;border:1.5px solid var(--line);
+  border-radius:var(--r-md);background:#fff;font-size:.8rem;}
+.pk-hasil input{width:20px;height:20px;flex:none;margin-top:2px;}
+.pk-hasil small{display:block;font-size:.68rem;color:var(--muted);margin-top:2px;}
+.pk-hasil .awas{color:#a16207;} .pk-hasil .ada{color:var(--red);}
 </style>
 
 <div class="plain-head">
@@ -115,8 +129,35 @@
       </div>
       <div class="pk-galat" id="psGalat"></div>
     </div>
-    <div class="lembar-bawah">
+    <div class="lembar-bawah" style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-garis pk-sembunyi" id="btnScanKK" onclick="bukaScanKK()">📷 Isi otomatis dari foto KK</button>
       <button class="btn btn-utama" id="btnLanjutInput" onclick="lanjutInputKeluarga()">Lanjut ke Pengisian</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============ LEMBAR: SCAN KK ============ -->
+<div class="lembar" id="lembarScanKK">
+  <div class="lembar-isi">
+    <div class="lembar-atas">
+      <h2 id="skJudul">Scan KK</h2>
+      <button onclick="tutupLembar('lembarScanKK')"><svg class="ic ic-sm"><use href="#i-tutup"/></svg></button>
+    </div>
+    <div class="lembar-badan">
+      <div class="pk-catatan">Foto KK dibaca oleh layanan AI Google (Gemini), lalu <b>langsung dibuang</b> &mdash; tidak disimpan
+        di SiWARGA maupun di Drive. Hasilnya hanya mengisi form; setiap anggota tetap Bapak/Ibu periksa dan simpan satu per satu.</div>
+      <label class="pk-setuju"><input type="checkbox" id="skSetuju">
+        <span>Pemilik KK <b>sudah setuju</b> KK-nya dibaca oleh layanan AI Google. Bila keberatan, isi manual saja.</span></label>
+      <label class="pk-scan-foto" for="skFoto">📷 Ambil / pilih foto KK</label>
+      <input id="skFoto" type="file" accept="image/*" capture="environment" class="pk-sembunyi" onchange="pilihFotoKK(this)">
+      <p style="font-size:.7rem;color:var(--muted);line-height:1.5;margin:8px 2px 0;">Tips: seluruh lembar masuk bingkai, lurus,
+        terang, tanpa pantulan lampu. Satu foto KK memakai satu jatah harian.</p>
+      <div id="skHasil" style="margin-top:12px;"></div>
+      <div class="pk-galat" id="skGalat"></div>
+    </div>
+    <div class="lembar-bawah pk-sembunyi" id="skBawah">
+      <button class="btn btn-utama" id="btnMulaiScan" onclick="mulaiDariScan()">Mulai Pengisian</button>
     </div>
   </div>
 </div>
@@ -131,6 +172,7 @@
     </div>
     <div class="lembar-badan">
       <span class="pk-progres" id="pfProgres">Anggota 1 dari 1</span>
+      <div class="pk-catatan pk-sembunyi" id="pfScan"></div>
 
       <div class="pk-judul">IDENTITAS</div>
       <div class="field"><label for="pfNama">Nama lengkap (sesuai KTP)</label>
@@ -195,6 +237,7 @@
     </div>
     <div class="lembar-bawah">
       <button class="btn btn-utama" id="btnSimpanAnggota" onclick="simpanAnggota()">Simpan & Lanjut</button>
+      <button class="btn btn-garis pk-sembunyi" id="btnLewati" style="margin-top:8px;" onclick="lewatiAnggota()">Lewati orang ini</button>
     </div>
   </div>
 </div>
