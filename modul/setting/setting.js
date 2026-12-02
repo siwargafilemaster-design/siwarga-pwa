@@ -54,6 +54,7 @@ function gambarSetting(){
 function stTampil(it){
   if (it.jenis === 'rahasia' || it.jenis === 'pin') return it.terisi ? '•••••• terisi' : '<i>kosong</i>';
   if (it.jenis === 'gambar') return it.terisi ? '✓ terisi' : '<i>belum diunggah</i>';
+  if (it.jenis === 'centang') return stTampilCentang(it);
   if (!it.nilai) return '<i>belum diisi</i>';
   if (it.jenis === 'rupiah') return 'Rp ' + Number(it.nilai).toLocaleString('id-ID');
   if (it.jenis === 'warna') return '<span class="st-titik" style="background:' + stAman(it.nilai) + '"></span>' + stAman(it.nilai);
@@ -70,16 +71,26 @@ function bukaSe(gi, ii){
   stTeks('seGalat', '');
   document.getElementById('sePin').value = '';
   document.getElementById('seAreaPin').classList.toggle('st-sembunyi', !it.sensitif);
-  ['seAreaTeks', 'seAreaWarna', 'seAreaLogo'].forEach(function(id){ document.getElementById(id).classList.add('st-sembunyi'); });
+  ['seAreaTeks', 'seAreaWarna', 'seAreaLogo', 'seAreaCentang'].forEach(function(id){ document.getElementById(id).classList.add('st-sembunyi'); });
 
   const ket = {
     rahasia: 'Nilai lama tidak ditampilkan demi keamanan. Isi nilai baru untuk menggantinya.',
     pin: 'Isi PIN baru (4–8 angka). Semua HP yang login dengan peran itu akan dikeluarkan.',
-    hp: 'Awali dengan 08 atau 62.', tanggal: 'Angka 1–28.', bulan: 'Angka 1–12.', url: 'Diawali https://'
+    hp: 'Awali dengan 08 atau 62.', tanggal: 'Angka 1–28.', bulan: 'Angka 1–12.', url: 'Diawali https://',
+    centang: 'Centang iuran yang ditagihkan. Berlaku untuk bulan ini dan seterusnya; bulan-bulan lalu tidak berubah. Sebaiknya diubah di awal bulan.'
     }[it.jenis] || (it.jenis === 'gambar' ? stKetGambar(it.k) : '');
   stTeks('seKet', ket);
 
-  if (it.jenis === 'warna'){
+  if (it.jenis === 'centang'){
+    const pilih = stDaftarCentang(it);
+    const area = document.getElementById('seAreaCentang');
+    area.innerHTML = (it.opsi || []).map(function(o){
+      return '<label><input type="checkbox" class="seCentang" value="' + stAman(o.v) + '"' +
+        (pilih.indexOf(o.v) !== -1 ? ' checked' : '') + '><span>' + stAman(o.label) +
+        (o.ket ? '<small>' + stAman(o.ket) + '</small>' : '') + '</span></label>';
+    }).join('');
+    area.classList.remove('st-sembunyi');
+  } else if (it.jenis === 'warna'){
     document.getElementById('seWarna').value = /^#[0-9a-f]{6}$/i.test(it.nilai) ? it.nilai : '#22303F';
     document.getElementById('seAreaWarna').classList.remove('st-sembunyi');
   } else if (it.jenis === 'logo' || it.jenis === 'gambar'){
@@ -159,7 +170,13 @@ async function simpanSe(){
     if (!pin) return stTeks('seGalat', 'Masukkan PIN Anda untuk mengganti gambar ini.');
     aksi = 'unggahGambarSurat'; data = { k: it.k, data: St.logo, pin: pin };
   } else {
-    const nilai = it.jenis === 'warna' ? document.getElementById('seWarna').value : document.getElementById('seNilai').value.trim();
+    let nilai;
+    if (it.jenis === 'centang'){
+      const v = Array.prototype.map.call(document.querySelectorAll('.seCentang:checked'), function(c){ return c.value; });
+      nilai = v.length ? v.join(',') : '-';
+    } else {
+      nilai = it.jenis === 'warna' ? document.getElementById('seWarna').value : document.getElementById('seNilai').value.trim();
+    }
     const pin = document.getElementById('sePin').value.trim();
     if (it.sensitif && !pin) return stTeks('seGalat', 'Masukkan PIN Anda untuk perubahan sensitif.');
     aksi = 'simpanPengaturan'; data = { k: it.k, nilai: nilai, pin: pin };
@@ -193,6 +210,21 @@ function stTerapkanIdentitas(it, data, h){
   else return;
   terapkanIdentitas(baru);
   hapusSemuaIngatan();   // pembuka berikutnya mengambil identitas terbaru dari server
+}
+
+/* ---------- JENIS CENTANG (mis. skema iuran per status rumah) ---------- */
+/** Nilai tersimpan "JIMPITAN,KAS" → ['JIMPITAN','KAS']. Kosong = bawaan, "-" = tidak ada yang dicentang. */
+function stDaftarCentang(it){
+  const v = String(it.nilai || it.bawaan || '').toUpperCase();
+  return v === '-' ? [] : v.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+}
+function stTampilCentang(it){
+  const pilih = stDaftarCentang(it);
+  const nama = (it.opsi || []).filter(function(o){ return pilih.indexOf(o.v) !== -1; })
+                              .map(function(o){ return o.pendek || o.label; });
+  const semua = it.opsi && nama.length === it.opsi.length;
+  const teks = semua ? 'Semua iuran' : (nama.length ? nama.join(' + ') : 'Tidak ada iuran');
+  return stAman(teks) + (it.nilai ? '' : ' <i>(bawaan)</i>');
 }
 
 /* ---------- TARIF PKK ---------- */
