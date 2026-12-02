@@ -2,7 +2,8 @@
 // api.js — jembatan ke backend AppScript
 // =========================================================
 
-const URL_API = "https://script.google.com/macros/s/AKfycbxTY7Rdrx9rFouyj1YaQlwIugU-g1FMRdbia7e7K0qmZ-oencN_SpITipFJlw8KfyFzYg/exec";
+// URL web app diatur di inti/identitas.js (dimuat lebih dulu di index.html)
+const URL_API = IDENTITAS.urlApi;
 
 function ambilToken()   { return localStorage.getItem('siwarga_token'); }
 function simpanToken(t) { localStorage.setItem('siwarga_token', t); }

@@ -25,7 +25,7 @@ const PK_PILIHAN = {
 };
 
 // Alamat bawaan untuk input baru (nanti dipindah ke Pengaturan)
-const PK_ALAMAT_BAWAAN = { rt: '05', rw: '13', kel: 'Lalung', kec: 'Karanganyar', kab: 'Karanganyar' };
+const PK_ALAMAT_BAWAAN = IDENTITAS.alamatBawaan;   // diatur di inti/identitas.js
 
 async function init_data_pokok(){
   // HTML diambil baru tiap kunjungan → buang keadaan lama

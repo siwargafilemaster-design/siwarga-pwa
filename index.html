@@ -8,6 +8,25 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" href="/aset/icon-192.png">
 <link rel="apple-touch-icon" href="/aset/icon-192.png">
+
+<!-- Identitas RT (URL API, teks mitra, alamat bawaan). Dimuat paling awal karena splash & api.js memakainya. -->
+<script src="/inti/identitas.js"></script>
+
+<!-- Pratinjau tautan (WhatsApp, Telegram, Facebook). Alamat gambar WAJIB lengkap dengan https://
+     SERAH TERIMA: ganti domain di og:url & og:image. Tidak bisa lewat identitas.js
+     karena WhatsApp membaca HTML ini tanpa menjalankan JavaScript. -->
+<meta name="description" content="Aplikasi warga tingkat RT dan PKK">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SiWARGA">
+<meta property="og:title" content="SiWARGA — Sistem Integrasi Warga">
+<meta property="og:description" content="Aplikasi warga tingkat RT dan PKK">
+<meta property="og:url" content="https://siwarga-pwa.vercel.app/">
+<meta property="og:image" content="https://siwarga-pwa.vercel.app/aset/og-siwarga.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Logo SiWARGA">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SiWARGA">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,17 +44,38 @@ if (location.search.indexOf('debug') !== -1) {
 }
 </script>
 <style>
-/* ===== SPLASH (4E) — ditaruh di <head> supaya tampil seketika ===== */
+/* ===== SPLASH (revisi) — ditaruh di <head> supaya tampil seketika =====
+   Urutan: pita teal & oranye menyatu → logo SiWARGA → tulisan tersapu →
+   logo SiWARGA bergeser ke kiri, logo perumahan (mitra) muncul di kanan →
+   (bila data belum siap) garis pemuat → Beranda terbuka melingkar dari tengah. */
+@property --sp-r{syntax:'<length>';inherits:false;initial-value:0px;}
 #splash{position:fixed;inset:0;z-index:9999;background:#FFFFFF;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:22px;transition:opacity .45s ease;}
-#splash.selesai{opacity:0;pointer-events:none;}
-#splash .sp-logo{position:relative;width:140px;height:140px;}
+  align-items:center;justify-content:center;
+  -webkit-mask:radial-gradient(circle at 50% 45%,transparent var(--sp-r),#000 calc(var(--sp-r) + 1px));
+          mask:radial-gradient(circle at 50% 45%,transparent var(--sp-r),#000 calc(var(--sp-r) + 1px));}
+#splash.selesai{pointer-events:none;animation:spBuka .75s cubic-bezier(.6,0,.2,1) forwards;}
+#splash .sp-pasangan{display:flex;align-items:center;gap:18px;}
+#splash .sp-logo{position:relative;width:104px;height:104px;flex:none;}
 #splash .sp-logo img{position:absolute;inset:0;width:100%;height:100%;opacity:0;}
-#splash .sp-tulisan{width:min(300px,80vw);height:auto;opacity:0;}
+#splash .sp-garis{width:1.5px;height:84px;background:#D5DBE1;transform:scaleY(0);flex:none;}
+#splash .sp-mitra{width:112px;height:112px;flex:none;opacity:0;}
+#splash .sp-tulisan{width:min(250px,68vw);height:auto;opacity:0;margin-top:26px;}
+#splash .sp-teks{font:500 12px/1.4 Poppins,system-ui,sans-serif;color:#7A8794;letter-spacing:.3px;opacity:0;margin-top:8px;text-align:center;}
+#splash .sp-muat{position:absolute;bottom:calc(56px + env(safe-area-inset-bottom));width:120px;height:3px;border-radius:3px;
+  background:#EEF1F4;overflow:hidden;opacity:0;transition:opacity .3s;}
+#splash .sp-muat::after{content:'';position:absolute;top:0;bottom:0;width:40%;border-radius:3px;
+  background:linear-gradient(90deg,#2F9EA0,#EC7828);animation:spMuat 1.1s ease-in-out infinite;}
+#splash.lambat .sp-muat{opacity:1;}
+
+#splash.jalan .sp-logo{animation:spGeser .7s cubic-bezier(.5,0,.2,1) 2.1s both;}
 #splash.jalan .sp-teal{animation:spKiri .9s cubic-bezier(.2,.8,.2,1) both, spPudar .2s ease 1s forwards;}
 #splash.jalan .sp-oranye{animation:spKanan .9s cubic-bezier(.2,.8,.2,1) both, spPudar .2s ease 1s forwards;}
 #splash.jalan .sp-utuh{animation:spMuncul .25s ease .92s forwards, spDenyut .55s ease .95s both;}
-#splash.jalan .sp-tulisan{animation:spSapu .85s cubic-bezier(.3,.7,.2,1) 1.35s both;}
+#splash.jalan .sp-tulisan{animation:spSapu .85s cubic-bezier(.3,.7,.2,1) 1.3s both;}
+#splash.jalan .sp-garis{animation:spTumbuh .45s ease 2.55s forwards;}
+#splash.jalan .sp-mitra{animation:spMitra .6s cubic-bezier(.2,.9,.3,1.2) 2.65s forwards;}
+#splash.jalan .sp-teks{animation:spNaik .5s ease 3.05s forwards;}
+
 @keyframes spKiri{from{transform:translateX(-80px) rotate(-20deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes spKanan{from{transform:translateX(80px) rotate(20deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes spMuncul{to{opacity:1}}
@@ -43,28 +83,48 @@ if (location.search.indexOf('debug') !== -1) {
 @keyframes spDenyut{0%{transform:scale(1)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
 @keyframes spSapu{from{opacity:0;clip-path:inset(0 100% 0 0);transform:translateY(6px)}
                   to{opacity:1;clip-path:inset(0 0 0 0);transform:none}}
+/* logo SiWARGA mulai di tengah layar (geser 71px = setengah lebar garis+mitra), lalu ke kiri */
+@keyframes spGeser{from{transform:translateX(71px)}to{transform:none}}
+@keyframes spTumbuh{to{transform:scaleY(1)}}
+@keyframes spMitra{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes spNaik{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes spMuat{from{left:-40%}to{left:100%}}
+@keyframes spBuka{from{--sp-r:0px}to{--sp-r:75vmax}}
+@supports not (mask:radial-gradient(circle,#000,#000)){
+  #splash.selesai{animation:none;opacity:0;transition:opacity .45s ease;}
+}
 @media (prefers-reduced-motion:reduce){
-  #splash.jalan *{animation:none !important;}
-  #splash.jalan .sp-utuh,#splash.jalan .sp-tulisan{opacity:1;}
+  #splash.jalan *,#splash.selesai{animation:none !important;}
+  #splash.jalan .sp-utuh,#splash.jalan .sp-tulisan,#splash.jalan .sp-mitra,#splash.jalan .sp-teks{opacity:1;}
+  #splash.jalan .sp-garis{transform:none;}
+  #splash.selesai{opacity:0;transition:opacity .3s;}
 }
 </style>
 </head>
 <body>
 
-<!-- ===== SPLASH (4E) — harus jadi elemen PERTAMA di dalam <body> ===== -->
+<!-- ===== SPLASH (revisi) — harus jadi elemen PERTAMA di dalam <body> ===== -->
 <div id="splash" aria-hidden="true">
-  <div class="sp-logo">
-    <img class="sp-teal"   src="/aset/splash-teal.png"   alt="">
-    <img class="sp-oranye" src="/aset/splash-oranye.png" alt="">
-    <img class="sp-utuh"   src="/aset/splash-logo.png"   alt="">
+  <div class="sp-pasangan">
+    <div class="sp-logo">
+      <img class="sp-teal"   src="/aset/splash-teal.png"   alt="">
+      <img class="sp-oranye" src="/aset/splash-oranye.png" alt="">
+      <img class="sp-utuh"   src="/aset/splash-logo.png"   alt="">
+    </div>
+    <div class="sp-garis"></div>
+    <img class="sp-mitra" src="/aset/logo-mitra.png" alt="">
   </div>
   <img class="sp-tulisan" src="/aset/splash-tulisan.png" alt="SiWARGA">
+  <div class="sp-teks"></div>
+  <div class="sp-muat"></div>
 </div>
 <script>
 /* Splash hanya saat aplikasi dibuka dari keadaan tertutup.
    Pindah halaman / muat ulang dalam sesi yang sama → langsung dilewati. */
 (function () {
   var sp = document.getElementById('splash');
+  var ID = window.IDENTITAS || {};
+  sp.querySelector('.sp-teks').textContent = ID.teksMitra || '';
   var sudah = false;
   try {
     sudah = sessionStorage.getItem('siwarga_splash') === '1';
@@ -74,14 +134,15 @@ if (location.search.indexOf('debug') !== -1) {
   if (sudah) { sp.remove(); window.splashSiap = function () {}; return; }
 
   var hemat = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var MIN  = hemat ? 800 : 2800;   // animasi selalu tampil utuh minimal selama ini
-  var MAKS = 8000;                 // pengaman: apa pun yang terjadi, splash hilang
+  var MIN  = hemat ? 1200 : 3900;   // animasi selalu tampil utuh minimal selama ini
+  var MAKS = 10000;                 // pengaman: apa pun yang terjadi, splash hilang
   var mulaiT = 0, siap = false, tutup = false;
 
   function hilang() {
     if (tutup) return; tutup = true;
+    sp.classList.remove('lambat');
     sp.classList.add('selesai');
-    setTimeout(function () { sp.remove(); }, 500);
+    setTimeout(function () { sp.remove(); }, 800);
   }
   function cobaTutup() {
     if (!siap || !mulaiT) return;
@@ -91,10 +152,12 @@ if (location.search.indexOf('debug') !== -1) {
     if (mulaiT) return;
     mulaiT = Date.now();
     sp.classList.add('jalan');
+    // Animasi selesai tapi data belum datang → tampilkan garis pemuat
+    setTimeout(function () { if (!siap) sp.classList.add('lambat'); }, MIN);
     cobaTutup();
   }
 
-  // Animasi baru diputar setelah keempat gambar siap (maks. tunggu 1,5 dtk)
+  // Animasi baru diputar setelah semua gambar siap (maks. tunggu 1,5 dtk)
   var gambar = sp.querySelectorAll('img'), sisa = gambar.length;
   gambar.forEach(function (g) {
     if (g.complete) { if (--sisa === 0) jalan(); }

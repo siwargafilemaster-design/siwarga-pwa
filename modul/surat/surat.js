@@ -17,6 +17,9 @@ const SR_MM = 96 / 25.4;   // piksel per milimeter
 
 async function init_surat(){
   Sr.sibuk = false; Sr.lembar = '';
+  // Contoh isian mengikuti identitas RT (inti/identitas.js)
+  if (IDENTITAS.contohTujuanSurat) document.getElementById('srTujuanP').placeholder = IDENTITAS.contohTujuanSurat;
+  if (IDENTITAS.contohPenerimaManual) document.getElementById('srManual').placeholder = IDENTITAS.contohPenerimaManual;
   suratBaruSr();
   pilihJenisSr('PENGANTAR');
   if (Sr.awal) srPakaiAwal();
@@ -535,13 +538,51 @@ function srSurat(s, tujuan){
       "<p>Wassalamu'alaikum Wr. Wb.</p>";
   } else {
     perihal = x.perihal;
-    badan = '<p>' + srAman(x.isi).replace(/\n/g, '<br>') + '</p><p>Demikian kami sampaikan, terima kasih.</p>';
+    badan = srIsiBebas(x.isi) + '<p>Demikian kami sampaikan, terima kasih.</p>';
   }
   return '<div class="sr-tgl">' + (id.tempat ? srAman(id.tempat) + ', ' : '') + srAman(srTglPanjang(s.tgl)) + '</div>' +
     '<table class="sr-kepala">' + srBaris('Nomor', '<b>' + srAman(s.kode) + '</b>') +
       srBaris('Perihal', '<b>' + srAman(perihal) + '</b>') + '</table>' +
     '<div class="sr-kepada">Kepada Yth.<br><b>' + (tujuan ? srAman(tujuan) : '……………………………………') + '</b><br>Di Tempat</div>' +
     '<div class="sr-rata">' + badan + '</div>' + srTtd(id);
+}
+
+/**
+ * Isi Surat Bebas → HTML.
+ * • Baris kosong = paragraf baru, enter biasa = pindah baris.
+ * • Dua baris atau lebih berurutan berbentuk "Label : isi" (mis. Hari/Tgl, Waktu, Tempat)
+ *   dijadikan tabel, sehingga titik dua sejajar seperti di template Undangan.
+ *   Spasi/tab di sekitar ":" tidak perlu diatur sendiri.
+ */
+const SR_BARIS_RINCI = /^\s*([A-Za-z][^:\n]{0,23}?)\s*:\s*(\S.*)$/;
+
+function srIsiBebas(teks){
+  const baris = String(teks || '').replace(/\r/g, '').replace(/\t/g, ' ').split('\n');
+  let html = '', para = [], rinci = [];
+  const tutupPara = function(){
+    if (para.length) html += '<p>' + para.map(srAman).join('<br>') + '</p>';
+    para = [];
+  };
+  const tutupRinci = function(){
+    if (rinci.length >= 2){
+      tutupPara();
+      html += '<table class="sr-detail sr-geser">' +
+        rinci.map(function(m){ return srBaris(srAman(m[1].trim()), srAman(m[2].trim())); }).join('') + '</table>';
+    } else if (rinci.length === 1){
+      para.push(rinci[0][0].trim());                 // satu baris saja → tetap kalimat biasa
+    }
+    rinci = [];
+  };
+  baris.forEach(function(b){
+    const m = b.match(SR_BARIS_RINCI);
+    if (m){ rinci.push(m); return; }
+    tutupRinci();
+    if (b.trim() === '') tutupPara();
+    else para.push(b.trim());
+  });
+  tutupRinci();
+  tutupPara();
+  return html;
 }
 
 function srTtd(id){
