@@ -38,6 +38,12 @@
 .se-galat:empty{display:none;}
 .se-total{font-size:.8rem;margin:-2px 0 12px;}
 .st-sembunyi{display:none !important;}
+.se-centang{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;}
+.se-centang label{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);
+  border-radius:var(--r-md);background:#fff;font-size:.84rem;font-weight:600;cursor:pointer;}
+.se-centang label small{display:block;font-weight:400;font-size:.7rem;color:var(--muted);}
+.se-centang input{width:20px;height:20px;flex:none;accent-color:var(--hero-1);}
+.se-centang label:has(input:checked){border-color:var(--hero-1);background:var(--bg);}
 </style>
 
 <div class="plain-head">
@@ -85,6 +91,8 @@
         <label for="seNilai" id="seLabel">Nilai baru</label>
         <input id="seNilai" autocomplete="off">
       </div>
+
+      <div id="seAreaCentang" class="se-centang st-sembunyi"></div>
 
       <div id="seAreaWarna" class="st-sembunyi">
         <div class="field">
