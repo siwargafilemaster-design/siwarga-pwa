@@ -144,7 +144,7 @@ function gambarDetail(d){
   if (Rmh.detailCek === 'BELUM_ADA'){
     h += '<div class="rm-cek"><b>Data warga belum diisi.</b> Rumah ini dihuni, tapi belum ada anggota ' +
          'aktif di Data Pokok. Selama belum diisi, tagihan dihitung sebagai <b>rumah tidak dihuni</b> ' +
-         '(hanya jimpitan + kas) dan penerima tagihan jatuh ke pemilik.</div>';
+         '(iurannya mengikuti Pengaturan → Tarif Iuran RT) dan penerima tagihan jatuh ke pemilik.</div>';
   } else if (Rmh.detailCek === 'TANPA_KK'){
     h += '<div class="rm-cek"><b>Kepala Keluarga belum ditentukan.</b> Ada anggota aktif di Data Pokok, ' +
          'tapi tidak ada yang berstatus Kepala Keluarga. Penerima tagihan jatuh ke pemilik sampai ' +
