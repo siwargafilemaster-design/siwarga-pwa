@@ -3,7 +3,7 @@
    Server yang menentukan apa yang boleh dilihat & diubah tiap peran.
    ================================================================= */
 
-const St = { data: null, item: null, logo: '', sibuk: false };
+const St = { data: null, item: null, logo: '', sibuk: false, model: null };
 const ST_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
                   'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const ST_IDENTITAS = { RT_RW_TITLE: 'namaRT', APP_DESC: 'desc', THEME_COLOR: 'theme' };
@@ -46,7 +46,8 @@ function gambarSetting(){
         return '<button class="st-baris"' + (it.bisaUbah ? ' onclick="bukaSe(' + gi + ',' + ii + ')"' : ' disabled') + '>' +
           '<span class="lbl">' + stAman(it.label) + (it.sensitif && it.bisaUbah ? ' <span class="st-gembok">🔒</span>' : '') + '</span>' +
           '<span class="val">' + stTampil(it) + '</span>' +
-          (it.bisaUbah ? '<span class="chev">›</span>' : '') + '</button>';
+          (it.bisaUbah ? '<span class="chev">›</span>' : '') + '</button>' +
+          (it.k === 'GEMINI_MODEL' && it.bisaUbah ? stBlokModel() : '');
       }).join('') + '</div></div>';
   }).join('');
 }
@@ -225,6 +226,72 @@ function stTampilCentang(it){
   const semua = it.opsi && nama.length === it.opsi.length;
   const teks = semua ? 'Semua iuran' : (nama.length ? nama.join(' + ') : 'Tidak ada iuran');
   return stAman(teks) + (it.nilai ? '' : ' <i>(bawaan)</i>');
+}
+
+/* ---------- MODEL GEMINI: tombol "Cek Model Terbaru" (khusus Developer) ---------- */
+function stBlokModel(){
+  return '<div class="st-model">' +
+    '<button class="st-model-btn" id="stModelBtn" onclick="cekModelGemini()">🔍 Cek Model Terbaru</button>' +
+    '<div id="stModelHasil"></div></div>';
+}
+
+async function cekModelGemini(){
+  const kotak = document.getElementById('stModelHasil'), btn = document.getElementById('stModelBtn');
+  if (!kotak || St.sibuk) return;
+  St.sibuk = true; btn.disabled = true; btn.textContent = 'Menghubungi Google…';
+  kotak.innerHTML = '';
+  try {
+    const h = await panggilAPI('daftarModelGemini');
+    St.model = h;
+    if (!h.model.length){
+      kotak.innerHTML = '<p class="st-model-galat">Tidak ada model Gemini yang tersedia untuk API key ini.</p>';
+      return;
+    }
+    kotak.innerHTML = '<p class="st-model-info">' + h.model.length + ' model tersedia untuk API key ini. ' +
+      'Sedang dipakai: <b>' + stAman(h.dipakai) + '</b>. <b>Salin</b> menyalin nama model; ' +
+      '<b>Pakai</b> membuka isian Model Gemini yang sudah terisi, tinggal Simpan.</p>' +
+      h.model.map(function(m, i){
+        return '<div class="st-model-baris"><div class="st-model-nama"><code>' + stAman(m.nama) + '</code>' +
+          (m.label ? '<small>' + stAman(m.label) + '</small>' : '') +
+          (m.nama === h.dipakai ? '<span class="pakai">sedang dipakai</span>' : '') + '</div>' +
+          '<div class="st-model-aksi"><button onclick="salinModel(' + i + ', this)">Salin</button>' +
+          (m.nama === h.dipakai ? '' : '<button onclick="pakaiModel(' + i + ')">Pakai</button>') + '</div></div>';
+      }).join('');
+  } catch (e) {
+    kotak.innerHTML = '<p class="st-model-galat">' + stAman(e.message) + '</p>';
+  } finally {
+    St.sibuk = false; btn.disabled = false; btn.textContent = '🔍 Cek Model Terbaru';
+  }
+}
+
+async function salinModel(i, btn){
+  const nama = St.model && St.model.model[i] && St.model.model[i].nama;
+  if (!nama) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(nama); ok = true; } catch (e) {
+    // Cadangan untuk browser yang menolak clipboard API
+    const t = document.createElement('textarea');
+    t.value = nama; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    t.remove();
+  }
+  if (ok){
+    btn.textContent = '✓ Tersalin';
+    setTimeout(function(){ btn.textContent = 'Salin'; }, 1500);
+  } else {
+    toast('Gagal menyalin. Tahan nama modelnya lalu salin manual.');
+  }
+}
+
+function pakaiModel(i){
+  const nama = St.model && St.model.model[i] && St.model.model[i].nama;
+  if (!nama) return;
+  let gi = -1, ii = -1;
+  St.data.grup.forEach(function(g, a){ g.isi.forEach(function(it, b){ if (it.k === 'GEMINI_MODEL'){ gi = a; ii = b; } }); });
+  if (gi === -1) return;
+  bukaSe(gi, ii);
+  document.getElementById('seNilai').value = nama;   // tinggal tekan Simpan (dan isi PIN bila diminta)
 }
 
 /* ---------- TARIF PKK ---------- */
